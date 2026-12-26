@@ -1,19 +1,39 @@
+-- open source gahh
+-- keysystem made using claude ai 🐥 🍼 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
+local ENV = getgenv and getgenv() or _G
 
 local PROJECT_ID = "470e2ed53cba47a2ad78827fe653b54b"
 local KEY_URL = "https://ads.luarmor.net/get_key?for=CentuDox_Key__Lootlabs_-pxqRvzyXWCbf"
 local DISCORD_URL = "https://discord.gg/centu-sherman-1348168772862869514"
 local SAVE_FILE = "CentuDox_KeySystem_Storage.txt"
+local LIBRARY_URL = "https://sdkapi-public.luarmor.net/library.lua"
+
+if ENV.CentuDoxKeySystem then
+    pcall(function()
+        ENV.CentuDoxKeySystem:Destroy()
+    end)
+end
+
+local function trim(str)
+    return tostring(str or ""):match("^%s*(.-)%s*$")
+end
 
 local function getSavedKey()
-    if readfile and pcall(readfile, SAVE_FILE) then
-        local success, content = pcall(readfile, SAVE_FILE)
-        if success and content and #content > 0 then
+    if type(isfile) == "function" and type(readfile) == "function" then
+        local ok, content = pcall(function()
+            if isfile(SAVE_FILE) then
+                return trim(readfile(SAVE_FILE))
+            end
+            return ""
+        end)
+        if ok and content ~= "" then
             return content
         end
     end
@@ -21,16 +41,30 @@ local function getSavedKey()
 end
 
 local function saveKey(key)
-    if writefile then
-        pcall(writefile, SAVE_FILE, key)
+    if type(writefile) == "function" then
+        pcall(writefile, SAVE_FILE, trim(key))
+    end
+end
+
+local function clearSavedKey()
+    if type(delfile) == "function" and type(isfile) == "function" then
+        pcall(function()
+            if isfile(SAVE_FILE) then
+                delfile(SAVE_FILE)
+            end
+        end)
     end
 end
 
 local apiSuccess, api = pcall(function()
-    return loadstring(game:HttpGet("https://sdkapi-public.luarmor.net/library.lua"))()
+    assert(type(loadstring) == "function", "loadstring unavailable")
+    local src = game:HttpGet(LIBRARY_URL)
+    local loader = assert(loadstring(src))
+    return loader()
 end)
 
-if not apiSuccess or not api then
+if not apiSuccess or type(api) ~= "table" then
+    warn("[CentuDox] Failed to load Luarmor SDK.")
     return
 end
 
@@ -40,18 +74,22 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "CentuDoxKeySystem"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.DisplayOrder = 1000
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ENV.CentuDoxKeySystem = gui
 
 local parent = PlayerGui
 pcall(function()
-    if gethui then parent = gethui() end
+    if type(gethui) == "function" then
+        parent = gethui() or parent
+    end
 end)
 gui.Parent = parent
 
 local function create(class, props, parentObject)
     local obj = Instance.new(class)
-    for property, value in pairs(props) do
-        obj[property] = value
+    for k, v in pairs(props) do
+        obj[k] = v
     end
     obj.Parent = parentObject
     return obj
@@ -64,188 +102,307 @@ end
 local function stroke(object, color, thickness, transparency)
     return create("UIStroke", {
         Color = color,
-        Thickness = thickness,
+        Thickness = thickness or 1,
         Transparency = transparency or 0,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     }, object)
 end
 
-local function tween(object, duration, properties)
-    local animation = TweenService:Create(
+local function tween(object, duration, properties, style, dir)
+    local anim = TweenService:Create(
         object,
-        TweenInfo.new(duration, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+        TweenInfo.new(
+            duration,
+            style or Enum.EasingStyle.Exponential,
+            dir or Enum.EasingDirection.Out
+        ),
         properties
     )
-    animation:Play()
-    return animation
+    anim:Play()
+    return anim
 end
 
-local background = create("Frame", {
+-- Backdrop & ambient glow
+local backdrop = create("Frame", {
     Size = UDim2.fromScale(1, 1),
-    BackgroundColor3 = Color3.fromRGB(3, 4, 7),
-    BackgroundTransparency = 0.35,
+    BackgroundColor3 = Color3.fromRGB(2, 4, 9),
+    BackgroundTransparency = 0.42,
     BorderSizePixel = 0
 }, gui)
 
 local glow = create("Frame", {
     AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.fromScale(0.5, 0.5),
-    Size = UDim2.fromOffset(450, 360),
-    BackgroundColor3 = Color3.fromRGB(0, 102, 255),
-    BackgroundTransparency = 0.88,
+    Size = UDim2.fromOffset(470, 395),
+    BackgroundColor3 = Color3.fromRGB(0, 145, 255),
+    BackgroundTransparency = 0.9,
     BorderSizePixel = 0
-}, background)
-corner(glow, 28)
+}, backdrop)
+corner(glow, 34)
 
+-- Main card
 local main = create("Frame", {
+    Name = "Main",
     AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.fromScale(0.5, 0.5),
-    Size = UDim2.fromOffset(420, 330),
-    BackgroundColor3 = Color3.fromRGB(7, 9, 14),
+    Size = UDim2.fromOffset(424, 358),
+    BackgroundColor3 = Color3.fromRGB(8, 11, 19),
     BackgroundTransparency = 0.02,
-    BorderSizePixel = 0,
-    ClipsDescendants = false
-}, background)
+    BorderSizePixel = 0
+}, backdrop)
 corner(main, 18)
-stroke(main, Color3.fromRGB(0, 115, 255), 1.5, 0.2)
+
+local mainStroke = stroke(main, Color3.fromRGB(0, 175, 255), 1.4, 0.15)
+local borderGrad = create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 215, 255)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(35, 65, 120)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(115, 85, 255))
+    }),
+    Rotation = 0
+}, mainStroke)
 
 create("UIGradient", {
     Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(15, 20, 32)),
-        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(7, 9, 14)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 13, 22))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 24, 42)),
+        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(8, 11, 19)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 15, 30))
     }),
-    Rotation = 55
+    Rotation = 135
 }, main)
 
+-- Animated top neon bar
 local topAccent = create("Frame", {
     Size = UDim2.new(1, 0, 0, 3),
-    BackgroundColor3 = Color3.fromRGB(0, 132, 255),
-    BorderSizePixel = 0
+    BackgroundColor3 = Color3.fromRGB(0, 200, 255),
+    BorderSizePixel = 0,
+    ZIndex = 4
 }, main)
+corner(topAccent, 2)
 
-create("UIGradient", {
+local topGrad = create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 140, 255)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 245, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(135, 90, 255))
+    }),
     Transparency = NumberSequence.new({
         NumberSequenceKeypoint.new(0, 1),
-        NumberSequenceKeypoint.new(0.2, 0),
-        NumberSequenceKeypoint.new(0.8, 0),
+        NumberSequenceKeypoint.new(0.18, 0),
+        NumberSequenceKeypoint.new(0.82, 0),
         NumberSequenceKeypoint.new(1, 1)
     })
 }, topAccent)
 
+local scale = create("UIScale", { Scale = 1 }, main)
+
+local function updateScale()
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local vp = cam.ViewportSize
+    scale.Scale = math.clamp(math.min(vp.X / 470, vp.Y / 410), 0.68, 1.05)
+end
+updateScale()
+
+if workspace.CurrentCamera then
+    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+end
+
+-- Header (drag handle)
+local header = create("Frame", {
+    Position = UDim2.fromOffset(0, 0),
+    Size = UDim2.new(1, 0, 0, 76),
+    BackgroundTransparency = 1,
+    ZIndex = 3
+}, main)
+
+local badge = create("Frame", {
+    Position = UDim2.fromOffset(24, 18),
+    Size = UDim2.fromOffset(10, 42),
+    BackgroundColor3 = Color3.fromRGB(0, 175, 255),
+    BorderSizePixel = 0
+}, header)
+corner(badge, 5)
+
+create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 225, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 85, 255))
+    }),
+    Rotation = 90
+}, badge)
+
 local title = create("TextLabel", {
-    Position = UDim2.fromOffset(26, 22),
-    Size = UDim2.new(1, -80, 0, 26),
+    Position = UDim2.fromOffset(44, 15),
+    Size = UDim2.new(1, -106, 0, 28),
     BackgroundTransparency = 1,
     Text = "CENTUDOX",
     TextColor3 = Color3.fromRGB(255, 255, 255),
-    TextSize = 22,
+    TextSize = 23,
     Font = Enum.Font.GothamBlack,
     TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 2
-}, main)
+    ZIndex = 4
+}, header)
 
 create("UIGradient", {
     Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 160, 255))
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(95, 195, 255))
     })
 }, title)
 
 create("TextLabel", {
-    Position = UDim2.fromOffset(26, 50),
-    Size = UDim2.new(1, -52, 0, 16),
+    Position = UDim2.fromOffset(44, 43),
+    Size = UDim2.new(1, -106, 0, 16),
     BackgroundTransparency = 1,
-    Text = "SECURE PROTOCOL  //  LUARMOR CORE",
-    TextColor3 = Color3.fromRGB(110, 125, 155),
+    Text = "SECURE PROTOCOL  //  LUARMOR V4",
+    TextColor3 = Color3.fromRGB(115, 138, 175),
     TextSize = 9,
     Font = Enum.Font.GothamBold,
     TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 2
-}, main)
+    ZIndex = 4
+}, header)
 
 local closeBtn = create("TextButton", {
-    Position = UDim2.new(1, -46, 0, 20),
-    Size = UDim2.fromOffset(26, 26),
-    BackgroundColor3 = Color3.fromRGB(18, 22, 33),
+    Position = UDim2.new(1, -50, 0, 22),
+    Size = UDim2.fromOffset(28, 28),
+    BackgroundColor3 = Color3.fromRGB(18, 24, 38),
     Text = "✕",
-    TextColor3 = Color3.fromRGB(170, 190, 220),
+    TextColor3 = Color3.fromRGB(185, 205, 235),
     TextSize = 14,
     Font = Enum.Font.GothamBold,
     AutoButtonColor = false,
-    ZIndex = 5
-}, main)
+    ZIndex = 6
+}, header)
 corner(closeBtn, 8)
-stroke(closeBtn, Color3.fromRGB(35, 45, 70), 1, 0.4)
+stroke(closeBtn, Color3.fromRGB(45, 62, 95), 1, 0.35)
+
+closeBtn.MouseEnter:Connect(function()
+    tween(closeBtn, 0.14, { BackgroundColor3 = Color3.fromRGB(190, 45, 65), TextColor3 = Color3.fromRGB(255, 255, 255) })
+end)
+closeBtn.MouseLeave:Connect(function()
+    tween(closeBtn, 0.14, { BackgroundColor3 = Color3.fromRGB(18, 24, 38), TextColor3 = Color3.fromRGB(185, 205, 235) })
+end)
 
 closeBtn.MouseButton1Click:Connect(function()
-    tween(main, 0.15, { Size = UDim2.fromOffset(380, 290), BackgroundTransparency = 1 })
-    task.wait(0.15)
+    tween(main, 0.16, { Size = UDim2.fromOffset(385, 315), BackgroundTransparency = 1 })
+    tween(glow, 0.16, { BackgroundTransparency = 1 })
+    task.wait(0.16)
     gui:Destroy()
 end)
 
 create("Frame", {
-    Position = UDim2.fromOffset(26, 78),
-    Size = UDim2.new(1, -52, 0, 1),
-    BackgroundColor3 = Color3.fromRGB(30, 40, 65),
+    Position = UDim2.fromOffset(24, 78),
+    Size = UDim2.new(1, -48, 0, 1),
+    BackgroundColor3 = Color3.fromRGB(32, 48, 78),
     BorderSizePixel = 0,
-    ZIndex = 2
+    ZIndex = 3
 }, main)
 
+-- Key input section
 create("TextLabel", {
-    Position = UDim2.fromOffset(26, 92),
-    Size = UDim2.new(1, -52, 0, 16),
+    Position = UDim2.fromOffset(24, 90),
+    Size = UDim2.new(1, -48, 0, 16),
     BackgroundTransparency = 1,
-    Text = "AUTHENTICATION KEY",
-    TextColor3 = Color3.fromRGB(180, 195, 220),
+    Text = "LICENSE KEY",
+    TextColor3 = Color3.fromRGB(175, 198, 232),
     TextSize = 10,
     Font = Enum.Font.GothamBold,
     TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 2
+    ZIndex = 3
 }, main)
 
 local initialKey = getSavedKey()
+local inputShell = create("Frame", {
+    Position = UDim2.fromOffset(24, 110),
+    Size = UDim2.new(1, -48, 0, 44),
+    BackgroundColor3 = Color3.fromRGB(5, 8, 14),
+    BackgroundTransparency = 0.25,
+    BorderSizePixel = 0,
+    ZIndex = 3
+}, main)
+corner(inputShell, 11)
+local inputStroke = stroke(inputShell, Color3.fromRGB(38, 62, 102), 1.2, 0.25)
+
 local keyBox = create("TextBox", {
-    Position = UDim2.fromOffset(26, 114),
-    Size = UDim2.new(1, -52, 0, 42),
-    BackgroundColor3 = Color3.fromRGB(4, 6, 10),
-    BackgroundTransparency = 0.3,
+    Position = UDim2.fromOffset(12, 0),
+    Size = UDim2.new(1, -66, 1, 0),
+    BackgroundTransparency = 1,
     Text = initialKey,
     PlaceholderText = "Paste your license key...",
-    PlaceholderColor3 = Color3.fromRGB(65, 75, 95),
-    TextColor3 = Color3.fromRGB(240, 245, 255),
+    PlaceholderColor3 = Color3.fromRGB(78, 94, 122),
+    TextColor3 = Color3.fromRGB(242, 248, 255),
     TextSize = 12,
     Font = Enum.Font.GothamMedium,
     ClearTextOnFocus = false,
     TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 4
+}, inputShell)
+
+local clearBtn = create("TextButton", {
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -8, 0.5, 0),
+    Size = UDim2.fromOffset(44, 28),
+    BackgroundColor3 = Color3.fromRGB(18, 25, 40),
+    Text = "CLR",
+    TextColor3 = Color3.fromRGB(145, 168, 205),
+    TextSize = 10,
+    Font = Enum.Font.GothamBold,
+    AutoButtonColor = false,
+    ZIndex = 5
+}, inputShell)
+corner(clearBtn, 7)
+
+keyBox.Focused:Connect(function()
+    tween(inputStroke, 0.16, { Color = Color3.fromRGB(0, 200, 255), Transparency = 0 })
+end)
+keyBox.FocusLost:Connect(function()
+    tween(inputStroke, 0.16, { Color = Color3.fromRGB(38, 62, 102), Transparency = 0.25 })
+end)
+
+-- Status pill
+local statusBar = create("Frame", {
+    Position = UDim2.fromOffset(24, 163),
+    Size = UDim2.new(1, -48, 0, 28),
+    BackgroundColor3 = Color3.fromRGB(12, 18, 30),
+    BackgroundTransparency = 0.25,
+    BorderSizePixel = 0,
     ZIndex = 3
 }, main)
-corner(keyBox, 10)
-stroke(keyBox, Color3.fromRGB(30, 48, 80), 1, 0.25)
+corner(statusBar, 8)
+stroke(statusBar, Color3.fromRGB(28, 42, 68), 1, 0.45)
 
-create("UIPadding", {
-    PaddingLeft = UDim.new(0, 14),
-    PaddingRight = UDim.new(0, 14)
-}, keyBox)
+local statusDot = create("Frame", {
+    AnchorPoint = Vector2.new(0, 0.5),
+    Position = UDim2.fromOffset(11, 0.5),
+    Size = UDim2.fromOffset(8, 8),
+    BackgroundColor3 = initialKey ~= "" and Color3.fromRGB(55, 225, 145) or Color3.fromRGB(115, 138, 175),
+    BorderSizePixel = 0,
+    ZIndex = 4
+}, statusBar)
+corner(statusDot, 10)
 
 local statusLabel = create("TextLabel", {
-    Position = UDim2.fromOffset(26, 162),
-    Size = UDim2.new(1, -52, 0, 18),
+    Position = UDim2.fromOffset(26, 0),
+    Size = UDim2.new(1, -34, 1, 0),
     BackgroundTransparency = 1,
-    Text = initialKey ~= "" and "●  Loaded key configuration from cache" or "●  Awaiting system verification",
-    TextColor3 = initialKey ~= "" and Color3.fromRGB(60, 220, 140) or Color3.fromRGB(110, 125, 155),
+    Text = initialKey ~= "" and "Loaded cached key — ready to verify" or "Awaiting system verification",
+    TextColor3 = initialKey ~= "" and Color3.fromRGB(95, 235, 170) or Color3.fromRGB(130, 152, 188),
     TextSize = 10,
     Font = Enum.Font.GothamMedium,
     TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 2
-}, main)
+    TextTruncate = Enum.TextTruncate.AtEnd,
+    ZIndex = 4
+}, statusBar)
 
 local function setStatus(msg, col)
-    statusLabel.Text = "●  " .. msg
+    statusLabel.Text = msg
     statusLabel.TextColor3 = col
+    tween(statusDot, 0.18, { BackgroundColor3 = col })
 end
 
-local function makeButton(name, text, pos, size, bgCol)
+-- Buttons
+local function makeButton(name, text, pos, size, bgCol, accentEdge)
     local btn = create("TextButton", {
         Name = name,
         Position = pos,
@@ -254,17 +411,17 @@ local function makeButton(name, text, pos, size, bgCol)
         BackgroundTransparency = 0.04,
         BorderSizePixel = 0,
         Text = text,
-        TextColor3 = Color3.fromRGB(240, 245, 255),
+        TextColor3 = Color3.fromRGB(244, 248, 255),
         TextSize = 11,
         Font = Enum.Font.GothamBold,
         AutoButtonColor = false,
         ZIndex = 5
     }, main)
     corner(btn, 10)
-    stroke(btn, bgCol:Lerp(Color3.fromRGB(255, 255, 255), 0.2), 1, 0.3)
+    stroke(btn, accentEdge or bgCol:Lerp(Color3.fromRGB(255, 255, 255), 0.22), 1, 0.28)
 
     btn.MouseEnter:Connect(function()
-        tween(btn, 0.12, { BackgroundColor3 = bgCol:Lerp(Color3.fromRGB(255, 255, 255), 0.12) })
+        tween(btn, 0.12, { BackgroundColor3 = bgCol:Lerp(Color3.fromRGB(255, 255, 255), 0.13) })
     end)
     btn.MouseLeave:Connect(function()
         tween(btn, 0.12, { BackgroundColor3 = bgCol })
@@ -272,48 +429,118 @@ local function makeButton(name, text, pos, size, bgCol)
     return btn
 end
 
-local getKeyBtn = makeButton("GetKey", "GET KEY ↗", UDim2.fromOffset(26, 192), UDim2.new(0.5, -30, 0, 38), Color3.fromRGB(15, 65, 135))
-local discordBtn = makeButton("Discord", "DISCORD ↗", UDim2.new(0.5, 4, 0, 192), UDim2.new(0.5, -30, 0, 38), Color3.fromRGB(24, 30, 45))
-local verifyBtn = makeButton("Verify", "VERIFY ACCESS →", UDim2.fromOffset(26, 238), UDim2.new(1, -52, 0, 40), Color3.fromRGB(0, 105, 235))
+local getKeyBtn = makeButton(
+    "GetKey",
+    "GET KEY ↗",
+    UDim2.fromOffset(24, 202),
+    UDim2.new(0.5, -28, 0, 38),
+    Color3.fromRGB(16, 56, 118),
+    Color3.fromRGB(0, 175, 255)
+)
+
+local discordBtn = makeButton(
+    "Discord",
+    "DISCORD ↗",
+    UDim2.new(0.5, 4, 0, 202),
+    UDim2.new(0.5, -28, 0, 38),
+    Color3.fromRGB(24, 28, 46),
+    Color3.fromRGB(120, 105, 255)
+)
+
+local hwidResetBtn = makeButton(
+    "HWIDReset",
+    "RESET HWID",
+    UDim2.fromOffset(24, 247),
+    UDim2.new(1, -48, 0, 34),
+    Color3.fromRGB(24, 34, 54),
+    Color3.fromRGB(255, 175, 55)
+)
+
+local verifyBtn = makeButton(
+    "Verify",
+    "VERIFY ACCESS →",
+    UDim2.fromOffset(24, 288),
+    UDim2.new(1, -48, 0, 42),
+    Color3.fromRGB(0, 122, 245),
+    Color3.fromRGB(105, 225, 255)
+)
 
 create("TextLabel", {
-    Position = UDim2.new(0, 26, 1, -26),
-    Size = UDim2.new(1, -52, 0, 14),
+    Position = UDim2.new(0, 24, 1, -24),
+    Size = UDim2.new(1, -48, 0, 14),
     BackgroundTransparency = 1,
     Text = "CENTUDOX  //  ENCRYPTED GATEWAY",
-    TextColor3 = Color3.fromRGB(55, 68, 92),
+    TextColor3 = Color3.fromRGB(68, 86, 118),
     TextSize = 9,
     Font = Enum.Font.GothamBold,
     TextXAlignment = Enum.TextXAlignment.Center,
-    ZIndex = 2
+    ZIndex = 3
 }, main)
 
+-- Actions
 local function copyLink(url, msg)
-    if setclipboard then
-        setclipboard(url)
-        setStatus(msg, Color3.fromRGB(60, 220, 140))
+    local copied = false
+    if type(setclipboard) == "function" then
+        copied = pcall(setclipboard, url)
+    elseif type(toclipboard) == "function" then
+        copied = pcall(toclipboard, url)
+    end
+
+    if copied then
+        setStatus(msg, Color3.fromRGB(55, 225, 145))
     else
-        setStatus("Clipboard access restricted", Color3.fromRGB(255, 90, 100))
+        setStatus("Clipboard access restricted", Color3.fromRGB(255, 95, 110))
     end
 end
 
-getKeyBtn.MouseButton1Click:Connect(function() copyLink(KEY_URL, "Key link copied to clipboard!") end)
-discordBtn.MouseButton1Click:Connect(function() copyLink(DISCORD_URL, "Discord invite copied to clipboard!") end)
+clearBtn.MouseButton1Click:Connect(function()
+    keyBox.Text = ""
+    clearSavedKey()
+    setStatus("Cleared input & cached key", Color3.fromRGB(255, 185, 65))
+end)
+
+getKeyBtn.MouseButton1Click:Connect(function()
+    copyLink(KEY_URL, "Key link copied to clipboard")
+end)
+
+discordBtn.MouseButton1Click:Connect(function()
+    copyLink(DISCORD_URL, "Discord invite copied to clipboard")
+end)
+
+local hwidConfirming = false
+hwidResetBtn.MouseButton1Click:Connect(function()
+    if not hwidConfirming then
+        hwidConfirming = true
+        hwidResetBtn.Text = "TAP AGAIN TO COPY DISCORD + RESET INFO"
+        setStatus("Use #key-panel in Discord to reset HWID", Color3.fromRGB(255, 185, 65))
+        task.delay(4, function()
+            if hwidConfirming then
+                hwidConfirming = false
+                hwidResetBtn.Text = "RESET HWID"
+            end
+        end)
+        return
+    end
+
+    hwidConfirming = false
+    hwidResetBtn.Text = "RESET HWID"
+    copyLink(DISCORD_URL, "Discord copied — open #key-panel to reset HWID")
+end)
 
 local verifying = false
 
 verifyBtn.MouseButton1Click:Connect(function()
     if verifying then return end
-    local enteredKey = keyBox.Text:match("^%s*(.-)%s*$")
+    local enteredKey = trim(keyBox.Text)
 
     if enteredKey == "" then
-        setStatus("Please input your license key first", Color3.fromRGB(255, 185, 60))
+        setStatus("Please input your license key first", Color3.fromRGB(255, 185, 65))
         return
     end
 
     verifying = true
     verifyBtn.Text = "VERIFYING..."
-    setStatus("Connecting to Luarmor network...", Color3.fromRGB(80, 160, 255))
+    setStatus("Connecting to Luarmor network...", Color3.fromRGB(85, 185, 255))
 
     task.spawn(function()
         local checked, statusResult = pcall(function()
@@ -321,7 +548,7 @@ verifyBtn.MouseButton1Click:Connect(function()
         end)
 
         if not checked or type(statusResult) ~= "table" then
-            setStatus("Network error during verification", Color3.fromRGB(255, 90, 100))
+            setStatus("Network error during verification", Color3.fromRGB(255, 95, 110))
             verifyBtn.Text = "VERIFY ACCESS →"
             verifying = false
             return
@@ -329,14 +556,14 @@ verifyBtn.MouseButton1Click:Connect(function()
 
         if statusResult.code == "KEY_VALID" then
             saveKey(enteredKey)
+            ENV.script_key = enteredKey
             script_key = enteredKey
 
-            setStatus("Access Granted! Unloading UI...", Color3.fromRGB(60, 220, 140))
+            setStatus("Access granted — launching...", Color3.fromRGB(55, 225, 145))
             verifyBtn.Text = "GRANTED"
 
-            task.wait(0.4)
-            
-            tween(main, 0.2, { Size = UDim2.fromOffset(360, 280), BackgroundTransparency = 1 })
+            task.wait(0.35)
+            tween(main, 0.2, { Size = UDim2.fromOffset(375, 305), BackgroundTransparency = 1 })
             tween(glow, 0.2, { BackgroundTransparency = 1 })
             task.wait(0.2)
             gui:Destroy()
@@ -344,31 +571,32 @@ verifyBtn.MouseButton1Click:Connect(function()
             local loaded, err = pcall(function()
                 api.load_script()
             end)
-
             if not loaded then
-                warn("Luarmor script execution error:", err)
+                warn("[CentuDox] Luarmor script execution error:", err)
             end
 
         elseif statusResult.code == "KEY_HWID_LOCKED" then
-            setStatus("Key is bound to another hardware ID", Color3.fromRGB(255, 185, 60))
+            setStatus("HWID locked — tap RESET HWID above", Color3.fromRGB(255, 185, 65))
             verifyBtn.Text = "VERIFY ACCESS →"
             verifying = false
 
-        elseif statusResult.code == "KEY_INCORRECT" then
-            setStatus("Invalid or terminated key", Color3.fromRGB(255, 90, 100))
+        elseif statusResult.code == "KEY_INCORRECT" or statusResult.code == "KEY_INVALID" or statusResult.code == "KEY_EXPIRED" or statusResult.code == "KEY_BANNED" then
+            clearSavedKey()
+            setStatus(tostring(statusResult.message or statusResult.code), Color3.fromRGB(255, 95, 110))
             verifyBtn.Text = "VERIFY ACCESS →"
             verifying = false
 
         else
-            setStatus(tostring(statusResult.message or statusResult.code or "Authentication failed"), Color3.fromRGB(255, 90, 100))
+            setStatus(tostring(statusResult.message or statusResult.code or "Authentication failed"), Color3.fromRGB(255, 95, 110))
             verifyBtn.Text = "VERIFY ACCESS →"
             verifying = false
         end
     end)
 end)
 
+-- Dragging (mobile + desktop)
 local dragging, dragStart, startPos
-title.InputBegan:Connect(function(input)
+header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         dragging, dragStart, startPos = true, input.Position, main.Position
     end
@@ -388,7 +616,664 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
-main.Size = UDim2.fromOffset(370, 290)
+UserInputService.InputCancelled:Connect(function()
+    dragging = false
+end)
+
+-- Subtle border/bar shimmer
+local animConn
+animConn = RunService.RenderStepped:Connect(function(dt)
+    if not gui.Parent then
+        animConn:Disconnect()
+        return
+    end
+    borderGrad.Rotation = (borderGrad.Rotation + dt * 32) % 360
+    topGrad.Offset = Vector2.new(math.sin(os.clock() * 1.4) * 0.12, 0)
+end)
+
+-- Entry animation
+main.Size = UDim2.fromOffset(375, 310)
 main.BackgroundTransparency = 1
-tween(main, 0.35, { Size = UDim2.fromOffset(420, 330), BackgroundTransparency = 0.02 })
-tween(glow, 0.35, { Size = UDim2.fromOffset(450, 360) })
+tween(main, 0.35, { Size = UDim2.fromOffset(424, 358), BackgroundTransparency = 0.02 })
+tween(glow, 0.35, { Size = UDim2.fromOffset(470, 395) })
+--[[
+    CENTUDOX  //  ENCRYPTED GATEWAY
+    Luarmor Key System + Cache + HWID Reset
+]]
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+local ENV = getgenv and getgenv() or _G
+
+local PROJECT_ID = "470e2ed53cba47a2ad78827fe653b54b"
+local KEY_URL = "https://ads.luarmor.net/get_key?for=CentuDox_Key__Lootlabs_-pxqRvzyXWCbf"
+local DISCORD_URL = "https://discord.gg/centu-sherman-1348168772862869514"
+local SAVE_FILE = "CentuDox_KeySystem_Storage.txt"
+local LIBRARY_URL = "https://sdkapi-public.luarmor.net/library.lua"
+
+if ENV.CentuDoxKeySystem then
+    pcall(function()
+        ENV.CentuDoxKeySystem:Destroy()
+    end)
+end
+
+local function trim(str)
+    return tostring(str or ""):match("^%s*(.-)%s*$")
+end
+
+local function getSavedKey()
+    if type(isfile) == "function" and type(readfile) == "function" then
+        local ok, content = pcall(function()
+            if isfile(SAVE_FILE) then
+                return trim(readfile(SAVE_FILE))
+            end
+            return ""
+        end)
+        if ok and content ~= "" then
+            return content
+        end
+    end
+    return ""
+end
+
+local function saveKey(key)
+    if type(writefile) == "function" then
+        pcall(writefile, SAVE_FILE, trim(key))
+    end
+end
+
+local function clearSavedKey()
+    if type(delfile) == "function" and type(isfile) == "function" then
+        pcall(function()
+            if isfile(SAVE_FILE) then
+                delfile(SAVE_FILE)
+            end
+        end)
+    end
+end
+
+local apiSuccess, api = pcall(function()
+    assert(type(loadstring) == "function", "loadstring unavailable")
+    local src = game:HttpGet(LIBRARY_URL)
+    local loader = assert(loadstring(src))
+    return loader()
+end)
+
+if not apiSuccess or type(api) ~= "table" then
+    warn("[CentuDox] Failed to load Luarmor SDK.")
+    return
+end
+
+api.script_id = PROJECT_ID
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "CentuDoxKeySystem"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 1000
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ENV.CentuDoxKeySystem = gui
+
+local parent = PlayerGui
+pcall(function()
+    if type(gethui) == "function" then
+        parent = gethui() or parent
+    end
+end)
+gui.Parent = parent
+
+local function create(class, props, parentObject)
+    local obj = Instance.new(class)
+    for k, v in pairs(props) do
+        obj[k] = v
+    end
+    obj.Parent = parentObject
+    return obj
+end
+
+local function corner(object, radius)
+    create("UICorner", { CornerRadius = UDim.new(0, radius) }, object)
+end
+
+local function stroke(object, color, thickness, transparency)
+    return create("UIStroke", {
+        Color = color,
+        Thickness = thickness or 1,
+        Transparency = transparency or 0,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    }, object)
+end
+
+local function tween(object, duration, properties, style, dir)
+    local anim = TweenService:Create(
+        object,
+        TweenInfo.new(
+            duration,
+            style or Enum.EasingStyle.Exponential,
+            dir or Enum.EasingDirection.Out
+        ),
+        properties
+    )
+    anim:Play()
+    return anim
+end
+
+-- Backdrop & ambient glow
+local backdrop = create("Frame", {
+    Size = UDim2.fromScale(1, 1),
+    BackgroundColor3 = Color3.fromRGB(2, 4, 9),
+    BackgroundTransparency = 0.42,
+    BorderSizePixel = 0
+}, gui)
+
+local glow = create("Frame", {
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(470, 395),
+    BackgroundColor3 = Color3.fromRGB(0, 145, 255),
+    BackgroundTransparency = 0.9,
+    BorderSizePixel = 0
+}, backdrop)
+corner(glow, 34)
+
+-- Main card
+local main = create("Frame", {
+    Name = "Main",
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(424, 358),
+    BackgroundColor3 = Color3.fromRGB(8, 11, 19),
+    BackgroundTransparency = 0.02,
+    BorderSizePixel = 0
+}, backdrop)
+corner(main, 18)
+
+local mainStroke = stroke(main, Color3.fromRGB(0, 175, 255), 1.4, 0.15)
+local borderGrad = create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 215, 255)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(35, 65, 120)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(115, 85, 255))
+    }),
+    Rotation = 0
+}, mainStroke)
+
+create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 24, 42)),
+        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(8, 11, 19)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 15, 30))
+    }),
+    Rotation = 135
+}, main)
+
+-- Animated top neon bar
+local topAccent = create("Frame", {
+    Size = UDim2.new(1, 0, 0, 3),
+    BackgroundColor3 = Color3.fromRGB(0, 200, 255),
+    BorderSizePixel = 0,
+    ZIndex = 4
+}, main)
+corner(topAccent, 2)
+
+local topGrad = create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 140, 255)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 245, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(135, 90, 255))
+    }),
+    Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.18, 0),
+        NumberSequenceKeypoint.new(0.82, 0),
+        NumberSequenceKeypoint.new(1, 1)
+    })
+}, topAccent)
+
+local scale = create("UIScale", { Scale = 1 }, main)
+
+local function updateScale()
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local vp = cam.ViewportSize
+    scale.Scale = math.clamp(math.min(vp.X / 470, vp.Y / 410), 0.68, 1.05)
+end
+updateScale()
+
+if workspace.CurrentCamera then
+    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+end
+
+-- Header (drag handle)
+local header = create("Frame", {
+    Position = UDim2.fromOffset(0, 0),
+    Size = UDim2.new(1, 0, 0, 76),
+    BackgroundTransparency = 1,
+    ZIndex = 3
+}, main)
+
+local badge = create("Frame", {
+    Position = UDim2.fromOffset(24, 18),
+    Size = UDim2.fromOffset(10, 42),
+    BackgroundColor3 = Color3.fromRGB(0, 175, 255),
+    BorderSizePixel = 0
+}, header)
+corner(badge, 5)
+
+create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 225, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 85, 255))
+    }),
+    Rotation = 90
+}, badge)
+
+local title = create("TextLabel", {
+    Position = UDim2.fromOffset(44, 15),
+    Size = UDim2.new(1, -106, 0, 28),
+    BackgroundTransparency = 1,
+    Text = "CENTUDOX",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    TextSize = 23,
+    Font = Enum.Font.GothamBlack,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 4
+}, header)
+
+create("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(95, 195, 255))
+    })
+}, title)
+
+create("TextLabel", {
+    Position = UDim2.fromOffset(44, 43),
+    Size = UDim2.new(1, -106, 0, 16),
+    BackgroundTransparency = 1,
+    Text = "SECURE PROTOCOL  //  LUARMOR V4",
+    TextColor3 = Color3.fromRGB(115, 138, 175),
+    TextSize = 9,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 4
+}, header)
+
+local closeBtn = create("TextButton", {
+    Position = UDim2.new(1, -50, 0, 22),
+    Size = UDim2.fromOffset(28, 28),
+    BackgroundColor3 = Color3.fromRGB(18, 24, 38),
+    Text = "✕",
+    TextColor3 = Color3.fromRGB(185, 205, 235),
+    TextSize = 14,
+    Font = Enum.Font.GothamBold,
+    AutoButtonColor = false,
+    ZIndex = 6
+}, header)
+corner(closeBtn, 8)
+stroke(closeBtn, Color3.fromRGB(45, 62, 95), 1, 0.35)
+
+closeBtn.MouseEnter:Connect(function()
+    tween(closeBtn, 0.14, { BackgroundColor3 = Color3.fromRGB(190, 45, 65), TextColor3 = Color3.fromRGB(255, 255, 255) })
+end)
+closeBtn.MouseLeave:Connect(function()
+    tween(closeBtn, 0.14, { BackgroundColor3 = Color3.fromRGB(18, 24, 38), TextColor3 = Color3.fromRGB(185, 205, 235) })
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    tween(main, 0.16, { Size = UDim2.fromOffset(385, 315), BackgroundTransparency = 1 })
+    tween(glow, 0.16, { BackgroundTransparency = 1 })
+    task.wait(0.16)
+    gui:Destroy()
+end)
+
+create("Frame", {
+    Position = UDim2.fromOffset(24, 78),
+    Size = UDim2.new(1, -48, 0, 1),
+    BackgroundColor3 = Color3.fromRGB(32, 48, 78),
+    BorderSizePixel = 0,
+    ZIndex = 3
+}, main)
+
+-- Key input section
+create("TextLabel", {
+    Position = UDim2.fromOffset(24, 90),
+    Size = UDim2.new(1, -48, 0, 16),
+    BackgroundTransparency = 1,
+    Text = "LICENSE KEY",
+    TextColor3 = Color3.fromRGB(175, 198, 232),
+    TextSize = 10,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 3
+}, main)
+
+local initialKey = getSavedKey()
+local inputShell = create("Frame", {
+    Position = UDim2.fromOffset(24, 110),
+    Size = UDim2.new(1, -48, 0, 44),
+    BackgroundColor3 = Color3.fromRGB(5, 8, 14),
+    BackgroundTransparency = 0.25,
+    BorderSizePixel = 0,
+    ZIndex = 3
+}, main)
+corner(inputShell, 11)
+local inputStroke = stroke(inputShell, Color3.fromRGB(38, 62, 102), 1.2, 0.25)
+
+local keyBox = create("TextBox", {
+    Position = UDim2.fromOffset(12, 0),
+    Size = UDim2.new(1, -66, 1, 0),
+    BackgroundTransparency = 1,
+    Text = initialKey,
+    PlaceholderText = "Paste your license key...",
+    PlaceholderColor3 = Color3.fromRGB(78, 94, 122),
+    TextColor3 = Color3.fromRGB(242, 248, 255),
+    TextSize = 12,
+    Font = Enum.Font.GothamMedium,
+    ClearTextOnFocus = false,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 4
+}, inputShell)
+
+local clearBtn = create("TextButton", {
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -8, 0.5, 0),
+    Size = UDim2.fromOffset(44, 28),
+    BackgroundColor3 = Color3.fromRGB(18, 25, 40),
+    Text = "CLR",
+    TextColor3 = Color3.fromRGB(145, 168, 205),
+    TextSize = 10,
+    Font = Enum.Font.GothamBold,
+    AutoButtonColor = false,
+    ZIndex = 5
+}, inputShell)
+corner(clearBtn, 7)
+
+keyBox.Focused:Connect(function()
+    tween(inputStroke, 0.16, { Color = Color3.fromRGB(0, 200, 255), Transparency = 0 })
+end)
+keyBox.FocusLost:Connect(function()
+    tween(inputStroke, 0.16, { Color = Color3.fromRGB(38, 62, 102), Transparency = 0.25 })
+end)
+
+-- Status pill
+local statusBar = create("Frame", {
+    Position = UDim2.fromOffset(24, 163),
+    Size = UDim2.new(1, -48, 0, 28),
+    BackgroundColor3 = Color3.fromRGB(12, 18, 30),
+    BackgroundTransparency = 0.25,
+    BorderSizePixel = 0,
+    ZIndex = 3
+}, main)
+corner(statusBar, 8)
+stroke(statusBar, Color3.fromRGB(28, 42, 68), 1, 0.45)
+
+local statusDot = create("Frame", {
+    AnchorPoint = Vector2.new(0, 0.5),
+    Position = UDim2.fromOffset(11, 0.5),
+    Size = UDim2.fromOffset(8, 8),
+    BackgroundColor3 = initialKey ~= "" and Color3.fromRGB(55, 225, 145) or Color3.fromRGB(115, 138, 175),
+    BorderSizePixel = 0,
+    ZIndex = 4
+}, statusBar)
+corner(statusDot, 10)
+
+local statusLabel = create("TextLabel", {
+    Position = UDim2.fromOffset(26, 0),
+    Size = UDim2.new(1, -34, 1, 0),
+    BackgroundTransparency = 1,
+    Text = initialKey ~= "" and "Loaded cached key — ready to verify" or "Awaiting system verification",
+    TextColor3 = initialKey ~= "" and Color3.fromRGB(95, 235, 170) or Color3.fromRGB(130, 152, 188),
+    TextSize = 10,
+    Font = Enum.Font.GothamMedium,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+    ZIndex = 4
+}, statusBar)
+
+local function setStatus(msg, col)
+    statusLabel.Text = msg
+    statusLabel.TextColor3 = col
+    tween(statusDot, 0.18, { BackgroundColor3 = col })
+end
+
+-- Buttons
+local function makeButton(name, text, pos, size, bgCol, accentEdge)
+    local btn = create("TextButton", {
+        Name = name,
+        Position = pos,
+        Size = size,
+        BackgroundColor3 = bgCol,
+        BackgroundTransparency = 0.04,
+        BorderSizePixel = 0,
+        Text = text,
+        TextColor3 = Color3.fromRGB(244, 248, 255),
+        TextSize = 11,
+        Font = Enum.Font.GothamBold,
+        AutoButtonColor = false,
+        ZIndex = 5
+    }, main)
+    corner(btn, 10)
+    stroke(btn, accentEdge or bgCol:Lerp(Color3.fromRGB(255, 255, 255), 0.22), 1, 0.28)
+
+    btn.MouseEnter:Connect(function()
+        tween(btn, 0.12, { BackgroundColor3 = bgCol:Lerp(Color3.fromRGB(255, 255, 255), 0.13) })
+    end)
+    btn.MouseLeave:Connect(function()
+        tween(btn, 0.12, { BackgroundColor3 = bgCol })
+    end)
+    return btn
+end
+
+local getKeyBtn = makeButton(
+    "GetKey",
+    "GET KEY ↗",
+    UDim2.fromOffset(24, 202),
+    UDim2.new(0.5, -28, 0, 38),
+    Color3.fromRGB(16, 56, 118),
+    Color3.fromRGB(0, 175, 255)
+)
+
+local discordBtn = makeButton(
+    "Discord",
+    "DISCORD ↗",
+    UDim2.new(0.5, 4, 0, 202),
+    UDim2.new(0.5, -28, 0, 38),
+    Color3.fromRGB(24, 28, 46),
+    Color3.fromRGB(120, 105, 255)
+)
+
+local hwidResetBtn = makeButton(
+    "HWIDReset",
+    "RESET HWID",
+    UDim2.fromOffset(24, 247),
+    UDim2.new(1, -48, 0, 34),
+    Color3.fromRGB(24, 34, 54),
+    Color3.fromRGB(255, 175, 55)
+)
+
+local verifyBtn = makeButton(
+    "Verify",
+    "VERIFY ACCESS →",
+    UDim2.fromOffset(24, 288),
+    UDim2.new(1, -48, 0, 42),
+    Color3.fromRGB(0, 122, 245),
+    Color3.fromRGB(105, 225, 255)
+)
+
+create("TextLabel", {
+    Position = UDim2.new(0, 24, 1, -24),
+    Size = UDim2.new(1, -48, 0, 14),
+    BackgroundTransparency = 1,
+    Text = "CENTUDOX  //  ENCRYPTED GATEWAY",
+    TextColor3 = Color3.fromRGB(68, 86, 118),
+    TextSize = 9,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Center,
+    ZIndex = 3
+}, main)
+
+-- Actions
+local function copyLink(url, msg)
+    local copied = false
+    if type(setclipboard) == "function" then
+        copied = pcall(setclipboard, url)
+    elseif type(toclipboard) == "function" then
+        copied = pcall(toclipboard, url)
+    end
+
+    if copied then
+        setStatus(msg, Color3.fromRGB(55, 225, 145))
+    else
+        setStatus("Clipboard access restricted", Color3.fromRGB(255, 95, 110))
+    end
+end
+
+clearBtn.MouseButton1Click:Connect(function()
+    keyBox.Text = ""
+    clearSavedKey()
+    setStatus("Cleared input & cached key", Color3.fromRGB(255, 185, 65))
+end)
+
+getKeyBtn.MouseButton1Click:Connect(function()
+    copyLink(KEY_URL, "Key link copied to clipboard")
+end)
+
+discordBtn.MouseButton1Click:Connect(function()
+    copyLink(DISCORD_URL, "Discord invite copied to clipboard")
+end)
+
+local hwidConfirming = false
+hwidResetBtn.MouseButton1Click:Connect(function()
+    if not hwidConfirming then
+        hwidConfirming = true
+        hwidResetBtn.Text = "TAP AGAIN TO COPY DISCORD + RESET INFO"
+        setStatus("Use #key-panel in Discord to reset HWID", Color3.fromRGB(255, 185, 65))
+        task.delay(4, function()
+            if hwidConfirming then
+                hwidConfirming = false
+                hwidResetBtn.Text = "RESET HWID"
+            end
+        end)
+        return
+    end
+
+    hwidConfirming = false
+    hwidResetBtn.Text = "RESET HWID"
+    copyLink(DISCORD_URL, "Discord copied — open #key-panel to reset HWID")
+end)
+
+local verifying = false
+
+verifyBtn.MouseButton1Click:Connect(function()
+    if verifying then return end
+    local enteredKey = trim(keyBox.Text)
+
+    if enteredKey == "" then
+        setStatus("Please input your license key first", Color3.fromRGB(255, 185, 65))
+        return
+    end
+
+    verifying = true
+    verifyBtn.Text = "VERIFYING..."
+    setStatus("Connecting to Luarmor network...", Color3.fromRGB(85, 185, 255))
+
+    task.spawn(function()
+        local checked, statusResult = pcall(function()
+            return api.check_key(enteredKey)
+        end)
+
+        if not checked or type(statusResult) ~= "table" then
+            setStatus("Network error during verification", Color3.fromRGB(255, 95, 110))
+            verifyBtn.Text = "VERIFY ACCESS →"
+            verifying = false
+            return
+        end
+
+        if statusResult.code == "KEY_VALID" then
+            saveKey(enteredKey)
+            ENV.script_key = enteredKey
+            script_key = enteredKey
+
+            setStatus("Access granted — launching...", Color3.fromRGB(55, 225, 145))
+            verifyBtn.Text = "GRANTED"
+
+            task.wait(0.35)
+            tween(main, 0.2, { Size = UDim2.fromOffset(375, 305), BackgroundTransparency = 1 })
+            tween(glow, 0.2, { BackgroundTransparency = 1 })
+            task.wait(0.2)
+            gui:Destroy()
+
+            local loaded, err = pcall(function()
+                api.load_script()
+            end)
+            if not loaded then
+                warn("[CentuDox] Luarmor script execution error:", err)
+            end
+
+        elseif statusResult.code == "KEY_HWID_LOCKED" then
+            setStatus("HWID locked — tap RESET HWID above", Color3.fromRGB(255, 185, 65))
+            verifyBtn.Text = "VERIFY ACCESS →"
+            verifying = false
+
+        elseif statusResult.code == "KEY_INCORRECT" or statusResult.code == "KEY_INVALID" or statusResult.code == "KEY_EXPIRED" or statusResult.code == "KEY_BANNED" then
+            clearSavedKey()
+            setStatus(tostring(statusResult.message or statusResult.code), Color3.fromRGB(255, 95, 110))
+            verifyBtn.Text = "VERIFY ACCESS →"
+            verifying = false
+
+        else
+            setStatus(tostring(statusResult.message or statusResult.code or "Authentication failed"), Color3.fromRGB(255, 95, 110))
+            verifyBtn.Text = "VERIFY ACCESS →"
+            verifying = false
+        end
+    end)
+end)
+
+-- Dragging (mobile + desktop)
+local dragging, dragStart, startPos
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging, dragStart, startPos = true, input.Position, main.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        glow.Position = main.Position
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+UserInputService.InputCancelled:Connect(function()
+    dragging = false
+end)
+
+-- Subtle border/bar shimmer
+local animConn
+animConn = RunService.RenderStepped:Connect(function(dt)
+    if not gui.Parent then
+        animConn:Disconnect()
+        return
+    end
+    borderGrad.Rotation = (borderGrad.Rotation + dt * 32) % 360
+    topGrad.Offset = Vector2.new(math.sin(os.clock() * 1.4) * 0.12, 0)
+end)
+
+-- Entry animation
+main.Size = UDim2.fromOffset(375, 310)
+main.BackgroundTransparency = 1
+tween(main, 0.35, { Size = UDim2.fromOffset(424, 358), BackgroundTransparency = 0.02 })
+tween(glow, 0.35, { Size = UDim2.fromOffset(470, 395) })
